@@ -5,6 +5,7 @@ from notifications.models import Notification
 from notifications.utils import push_notification
 from django.contrib.auth import get_user_model
 from django.db.models import Count
+from users.authentication import SupabaseJWTAuthentication
 
 from .models import Follow
 from .serializers import followSerializer
@@ -15,6 +16,7 @@ User = get_user_model()
 class FollowViewSet(viewsets.ModelViewSet):
     queryset = Follow.objects.all().select_related("follower", "following")
     serializer_class = followSerializer
+    authentication_classes = [SupabaseJWTAuthentication]
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
@@ -26,13 +28,18 @@ class FollowViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        serializer.save(follower=self.request.user)
-        notification = Notification.objects.create(
-        recipient=follow.following,
-        sender=self.request.user,
-        notif_type="follow",
-        message=f"{self.request.user.username} started following you!")
-        push_notification(notification)
+        follow = serializer.save(follower=self.request.user)
+        if follow.following != self.request.user:
+            notification = Notification.objects.create(
+                recipient=follow.following,
+                sender=self.request.user,
+                notif_type="follow",
+                message=f"{self.request.user.username} started following you!",
+            )
+            try:
+                push_notification(notification)
+            except Exception:
+                pass
 
 
     def destroy(self, request, *args, **kwargs):

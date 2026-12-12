@@ -3,9 +3,11 @@ from .models import Notification
 from .serializers import NotificationSerializer
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from users.authentication import SupabaseJWTAuthentication
 
 class NotificationViewSet(viewsets.ModelViewSet):
     serializer_class = NotificationSerializer
+    authentication_classes = [SupabaseJWTAuthentication]
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):

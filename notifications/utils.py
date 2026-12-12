@@ -3,6 +3,8 @@ from channels.layers import get_channel_layer
 
 def push_notification(notification):
     channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
     group_name = f"user_{notification.recipient.id}"
     async_to_sync(channel_layer.group_send)(
         group_name,

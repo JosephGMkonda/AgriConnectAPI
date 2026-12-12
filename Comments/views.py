@@ -21,14 +21,32 @@ class CommentViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         comment = serializer.save(author=self.request.user)
         post = comment.post
+        self._refresh_comment_count(post)
+
         if post.author != self.request.user:
             notification = Notification.objects.create(
-            recipient=post.author,
-            sender=self.request.user,
-            notif_type="comment",
-            message=f"{self.request.user.username} commented on your post",
-            link=f"/posts/{post.id}"
-        )
-        push_notification(notification)
+                recipient=post.author,
+                sender=self.request.user,
+                notif_type="comment",
+                message=f"{self.request.user.username} commented on your post",
+                link=f"/posts/{post.id}",
+            )
+            try:
+                push_notification(notification)
+            except Exception:
+                # Don't fail comment creation if realtime push is unavailable.
+                pass
+
+    def perform_destroy(self, instance):
+        post = instance.post
+        instance.delete()
+        self._refresh_comment_count(post)
+
+    def _refresh_comment_count(self, post):
+        if hasattr(post, "update_comment_count"):
+            post.update_comment_count()
+        else:
+            post.comment_count = post.comments.filter(is_active=True).count()
+            post.save(update_fields=["comment_count"])
 
 

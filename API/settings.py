@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'Saved',
     'Follow',
     'notifications',
+    'questions_app',
     'channels'
 ]
 

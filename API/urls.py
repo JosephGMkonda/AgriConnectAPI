@@ -27,6 +27,7 @@ urlpatterns = [
     path('api/', include('Comments.urls')),
 
     path('api/', include('notifications.urls')),
+    path('api/', include('questions_app.urls')),
 
 
 ]

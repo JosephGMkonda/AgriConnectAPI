@@ -31,8 +31,14 @@ def upload_to_supabase(file):
     duration = None
     thumbnail_url = None
 
+    content_type = (getattr(file, "content_type", "") or "").lower()
+    ext = file_ext.lower()
+
+    is_video = "video" in content_type or ext in {"mp4", "mov", "avi", "mkv", "webm", "3gp"}
+    is_image = "image" in content_type or ext in {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif"}
+
     # ----------------- VIDEO HANDLING -----------------
-    if "video" in file.content_type:
+    if is_video:
         with tempfile.NamedTemporaryFile(delete=False, suffix=f".{file_ext}") as tmp:
             tmp.write(file_content)
             tmp_path = tmp.name
@@ -68,7 +74,7 @@ def upload_to_supabase(file):
         os.remove(thumb_path)
 
     # ----------------- IMAGE HANDLING -----------------
-    elif "image" in file.content_type:
+    elif is_image:
         img = Image.open(BytesIO(file_content))
         if img.mode in ("RGBA", "P", "LA"):
             img = img.convert("RGB")
@@ -96,6 +102,6 @@ def upload_to_supabase(file):
         file_url = supabase.storage.from_(bucket).get_public_url(file_name)
 
     else:
-        raise Exception(f"Unsupported file type: {file.content_type}")
+        raise Exception(f"Unsupported file type: content_type={file.content_type} name={file.name}")
 
     return file_url, file_size, duration, thumbnail_url

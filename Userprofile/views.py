@@ -26,7 +26,7 @@ from rest_framework.decorators import (
     permission_classes,
     parser_classes,
 )
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 
 
@@ -90,7 +90,7 @@ def get_user_profile(request):
 @api_view(['PUT', 'PATCH'])
 @authentication_classes([SupabaseJWTAuthentication])
 @permission_classes([IsAuthenticated])
-@parser_classes([MultiPartParser, FormParser])
+@parser_classes([MultiPartParser, FormParser, JSONParser])
 def update_user_profile(request):
     try:
       
@@ -98,6 +98,28 @@ def update_user_profile(request):
         
 
         data = request.data.copy()
+
+        # Support base64 avatar upload from mobile (avoids RN multipart file issues)
+        avatar_base64 = data.pop('avatar_base64', None)
+        if avatar_base64:
+            if isinstance(avatar_base64, list):
+                avatar_base64 = avatar_base64[0]
+            import base64
+            from django.core.files.base import ContentFile
+            avatar_name = data.pop('avatar_name', 'avatar.jpg')
+            avatar_type = data.pop('avatar_type', 'image/jpeg')
+            if isinstance(avatar_name, list): avatar_name = avatar_name[0]
+            if isinstance(avatar_type, list): avatar_type = avatar_type[0]
+            if ',' in str(avatar_base64):
+                avatar_base64 = str(avatar_base64).split(',', 1)[1]
+            decoded = base64.b64decode(avatar_base64)
+            file_obj = ContentFile(decoded, name=str(avatar_name or 'avatar.jpg'))
+            file_obj.content_type = str(avatar_type or 'image/jpeg')
+            data['avatar_upload'] = file_obj
+        else:
+            # remove helper fields if present
+            data.pop('avatar_name', None)
+            data.pop('avatar_type', None)
 
         
          

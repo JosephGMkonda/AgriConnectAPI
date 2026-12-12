@@ -1,5 +1,5 @@
 from rest_framework import viewsets, permissions
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from .models import Post, Tag
 from rest_framework.response import Response
 from .serializers import PostSerializer, TagSerializer
@@ -16,7 +16,7 @@ class PostViewSet(viewsets.ModelViewSet):
     pagination_class = OptimizedPagination
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
     authentication_classes = [SupabaseJWTAuthentication]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         queryset = (

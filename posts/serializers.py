@@ -77,6 +77,11 @@ class PostSerializer(serializers.ModelSerializer):
         write_only=True,
         required=False
     )
+    media_base64 = serializers.ListField(
+        child=serializers.DictField(),
+        write_only=True,
+        required=False
+    )
     
     is_liked = serializers.SerializerMethodField()
     comments_count = serializers.SerializerMethodField()  
@@ -85,7 +90,7 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = [
             'id', 'author', 'title', 'content', 'post_type',
-            'tags', 'tags_names', 'media_files', 'media_uploads',
+            'tags', 'tags_names', 'media_files', 'media_uploads', 'media_base64',
             'is_liked', 'comments_count', 'like_count', 'view_count', 'share_count', 'comment_count',
             'created_at', 'updated_at',
         ]
@@ -102,6 +107,7 @@ class PostSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         media_files = validated_data.pop('media_uploads', [])
+        media_base64_items = validated_data.pop('media_base64', [])
         tags_names = validated_data.pop('tags_names', [])
         author = self.context['request'].user
 
@@ -118,13 +124,41 @@ class PostSerializer(serializers.ModelSerializer):
             file_url, file_size, duration, thumbnail_url = upload_to_supabase(file)
             Media.objects.create(
                 post=post,
-                media_type="video" if "video" in file.content_type else "image",
+                media_type="video" if "video" in (file.content_type or "") else "image",
                 file_url=file_url,
                 file_size=file_size,
                 duration=duration,
                 thumbnail_url=thumbnail_url,
                 order=index
             )
+
+        # Base64 uploads fallback (mobile clients)
+        start_index = len(media_files)
+        for offset, item in enumerate(media_base64_items):
+            try:
+                import base64
+                from django.core.files.base import ContentFile
+
+                name = item.get('name') or 'upload.jpg'
+                content_type = item.get('type') or 'image/jpeg'
+                data_b64 = item.get('data') or ''
+                if ',' in data_b64:
+                    data_b64 = data_b64.split(',', 1)[1]
+                decoded = base64.b64decode(data_b64)
+                file_obj = ContentFile(decoded, name=name)
+                file_obj.content_type = content_type
+                file_url, file_size, duration, thumbnail_url = upload_to_supabase(file_obj)
+                Media.objects.create(
+                    post=post,
+                    media_type="video" if "video" in content_type else "image",
+                    file_url=file_url,
+                    file_size=file_size,
+                    duration=duration,
+                    thumbnail_url=thumbnail_url,
+                    order=start_index + offset
+                )
+            except Exception:
+                continue
 
         return post
 

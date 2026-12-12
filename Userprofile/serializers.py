@@ -14,7 +14,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = ['id', 'username', 'email', 'bio', 'avatar_url',
-        'phone_number', 'farmType', 'location', 'profile_completed','created_at', 'updated_at']
+        'phone_number', 'farmType', 'location', 'experience', 'interests', 'profile_completed','created_at', 'updated_at']
         read_only_fields = ['id','profile_completed', 'created_at', 'updated_at']
 
 class UserProfileUpdateSerializer(serializers.ModelSerializer):
@@ -22,11 +22,13 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserProfile
-        fields = ['bio', 'avatar_url', 'avatar_upload', 'phone_number', 'farmType', 'location']
+        fields = ['bio', 'avatar_url', 'avatar_upload', 'phone_number', 'farmType', 'location', 'experience', 'interests']
 
     def validate_avatar_url(self, value):
-        if not value.startswith('https://ifqvnzunszqcrcllmejq.supabase.co/storage/'):
-            raise serializers.ValidationError("Avatar URL must be from Supabase storage.")
+        # Allow any https URL (Supabase project URL may vary by environment).
+        if value and not value.startswith('https://'):
+            raise serializers.ValidationError("Avatar URL must be a valid https URL.")
+        return value
     def update(self, instance, validated_data):
         avatar_file = validated_data.pop('avatar_upload', None)
         if avatar_file:

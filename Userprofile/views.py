@@ -35,6 +35,7 @@ User = get_user_model()
 
 
 @api_view(['GET'])
+@authentication_classes([SupabaseJWTAuthentication])
 @permission_classes([AllowAny])
 def get_user_profile(request):
     try:

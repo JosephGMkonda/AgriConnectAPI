@@ -2,7 +2,7 @@
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Count
-from .models import Question, QuestionAnswer
+from .models import Question, QuestionAnswer, QuestionView
 from .serializers import QuestionSerializer, QuestionAnswerSerializer
 
 
@@ -41,8 +41,15 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
     def retrieve(self, request, *args, **kwargs):
         obj = self.get_object()
-        Question.objects.filter(pk=obj.pk).update(views_count=obj.views_count + 1)
-        obj.refresh_from_db(fields=['views_count'])
+        user = request.user
+        if user and user.is_authenticated:
+            QuestionView.objects.get_or_create(question=obj, user=user)
+
+        unique_views = QuestionView.objects.filter(question=obj).count()
+        if unique_views > 0 and obj.views_count != unique_views:
+            Question.objects.filter(pk=obj.pk).update(views_count=unique_views)
+            obj.views_count = unique_views
+
         serializer = self.get_serializer(obj)
         return Response(serializer.data)
 

@@ -135,30 +135,27 @@ class PostSerializer(serializers.ModelSerializer):
         # Base64 uploads fallback (mobile clients)
         start_index = len(media_files)
         for offset, item in enumerate(media_base64_items):
-            try:
-                import base64
-                from django.core.files.base import ContentFile
+            import base64
+            from django.core.files.base import ContentFile
 
-                name = item.get('name') or 'upload.jpg'
-                content_type = item.get('type') or 'image/jpeg'
-                data_b64 = item.get('data') or ''
-                if ',' in data_b64:
-                    data_b64 = data_b64.split(',', 1)[1]
-                decoded = base64.b64decode(data_b64)
-                file_obj = ContentFile(decoded, name=name)
-                file_obj.content_type = content_type
-                file_url, file_size, duration, thumbnail_url = upload_to_supabase(file_obj)
-                Media.objects.create(
-                    post=post,
-                    media_type="video" if "video" in content_type else "image",
-                    file_url=file_url,
-                    file_size=file_size,
-                    duration=duration,
-                    thumbnail_url=thumbnail_url,
-                    order=start_index + offset
-                )
-            except Exception:
-                continue
+            name = item.get('name') or 'upload.jpg'
+            content_type = item.get('type') or 'image/jpeg'
+            data_b64 = item.get('data') or ''
+            if ',' in data_b64:
+                data_b64 = data_b64.split(',', 1)[1]
+            decoded = base64.b64decode(data_b64)
+            file_obj = ContentFile(decoded, name=name)
+            file_obj.content_type = content_type
+            file_url, file_size, duration, thumbnail_url = upload_to_supabase(file_obj)
+            Media.objects.create(
+                post=post,
+                media_type="video" if "video" in content_type else "image",
+                file_url=file_url,
+                file_size=file_size,
+                duration=duration,
+                thumbnail_url=thumbnail_url,
+                order=start_index + offset
+            )
 
         return post
 

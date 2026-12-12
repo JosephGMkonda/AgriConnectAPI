@@ -7,7 +7,7 @@ from .pagenation import OptimizedPagination
 from users.authentication import SupabaseJWTAuthentication
 
 from .permissions import IsAuthorOrReadOnly
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 from rest_framework.decorators import action
 from Like.models import Like
 
@@ -26,7 +26,7 @@ class PostViewSet(viewsets.ModelViewSet):
             )
             .annotate(
                 like_count_calc=Count("likes", distinct=True),
-                comment_count_calc=Count("comments", distinct=True),
+                comment_count_calc=Count("comments", distinct=True, filter=Q(comments__is_active=True)),
             )
         )
     
@@ -61,13 +61,11 @@ class PostViewSet(viewsets.ModelViewSet):
     
         like, created = Like.objects.get_or_create(user=user, post=post)
         if created:
-            
-            post.like_count += 1
+            post.like_count = Like.objects.filter(post=post).count()
             post.save(update_fields=['like_count'])
             return Response({'status': 'liked', 'like_count': post.like_count})
         else:
-            
             like.delete()
-            post.like_count -= 1
+            post.like_count = Like.objects.filter(post=post).count()
             post.save(update_fields=['like_count'])
             return Response({'status': 'unliked', 'like_count': post.like_count})

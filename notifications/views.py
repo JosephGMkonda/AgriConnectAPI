@@ -11,10 +11,15 @@ class NotificationViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return self.request.user.notifications.all()
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], url_path='unread-count')
     def unread_count(self, request):
         count = self.request.user.notifications.filter(read=False).count()
         return Response({"unread_count": count})
+
+    @action(detail=False, methods=['post'], url_path='mark_all_as_read')
+    def mark_all_as_read(self, request):
+        updated = self.request.user.notifications.filter(read=False).update(read=True)
+        return Response({"status": "marked all as read", "count": updated})
 
     @action(detail=True, methods=['post'])
     def mark_as_read(self, request, pk=None):

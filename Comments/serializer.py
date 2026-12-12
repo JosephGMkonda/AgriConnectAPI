@@ -8,5 +8,5 @@ class CommentSerializer(serializers.ModelSerializer):
     author = serializers.CharField(source='author.username', read_only=True)
     class Meta:
         model = Comment
-        fields = ['id','author','post','content','created_at','updated_at']
+        fields = ['id','author','post','content','parent','created_at','updated_at']
         read_only_fields=['id','author','created_at']

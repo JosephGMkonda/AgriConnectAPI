@@ -1,6 +1,7 @@
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from django.http import Http404
 
 
 from rest_framework.response import Response
@@ -73,10 +74,14 @@ def get_user_profile(request):
             'posts': posts_serializer.data,
             'post_count': posts.count(),
             'post_type_counts': post_type_counts,  
-            'follower_count': 0,
-            'following_count': 0,
+            'follower_count': Follow.objects.filter(following=user).count(),
+            'following_count': Follow.objects.filter(follower=user).count(),
         })
         
+    except Http404:
+        raise
+    except UserProfile.DoesNotExist:
+        raise
     except Exception as e:
         return Response({'error': str(e)}, status=status.HTTP_404_NOT_FOUND)
 

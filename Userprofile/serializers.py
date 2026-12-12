@@ -27,7 +27,6 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
     def validate_avatar_url(self, value):
         if not value.startswith('https://ifqvnzunszqcrcllmejq.supabase.co/storage/'):
             raise serializers.ValidationError("Avatar URL must be from Supabase storage.")
-            return value
     def update(self, instance, validated_data):
         avatar_file = validated_data.pop('avatar_upload', None)
         if avatar_file:

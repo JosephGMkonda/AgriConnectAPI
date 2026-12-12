@@ -1,3 +1,5 @@
+import json
+
 from rest_framework import serializers
 from .models import Post, Tag, Media
 from django.utils.text import slugify
@@ -32,12 +34,40 @@ class MediaSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class TagNamesField(serializers.ListField):
+    """
+    Accepts a JSON array or a plain string (single value / comma-separated),
+    so it works with both JSON bodies and multipart form data sent by clients
+    such as the FarmTalk mobile app (which appends repeated `tags_names` keys).
+    """
+
+    default_error_messages = {
+        'not_a_list': 'Expected a list of tags but got type {input_type}.',
+    }
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            data = data.strip()
+            if data.startswith('[') and data.endswith(']'):
+                try:
+                    data = json.loads(data)
+                except (ValueError, TypeError):
+                    data = [data]
+            else:
+                data = [item.strip() for item in data.split(',') if item.strip()]
+
+        if not isinstance(data, (list, tuple)):
+            self.fail('not_a_list')
+
+        return [str(item).strip() for item in data if str(item).strip()]
+
+
 class PostSerializer(serializers.ModelSerializer):
     author = AuthorProfileSerializer(read_only=True)
     media_files = MediaSerializer(many=True, read_only=True)
     tags = TagSerializer(many=True, read_only=True)
 
-    tags_names = serializers.ListField(
+    tags_names = TagNamesField(
         child=serializers.CharField(),
         write_only=True,
         required=False
@@ -56,10 +86,10 @@ class PostSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'author', 'title', 'content', 'post_type',
             'tags', 'tags_names', 'media_files', 'media_uploads',
-            'is_liked', 'comments_count',   
+            'is_liked', 'comments_count', 'like_count', 'view_count', 'share_count', 'comment_count',
             'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'like_count', 'view_count', 'share_count', 'comment_count']
 
     def get_is_liked(self, obj):
         request = self.context.get('request')
@@ -68,7 +98,7 @@ class PostSerializer(serializers.ModelSerializer):
         return False
 
     def get_comments_count(self, obj):
-        return Comment.objects.filter(post=obj).count()   
+        return Comment.objects.filter(post=obj, is_active=True).count()
 
     def create(self, validated_data):
         media_files = validated_data.pop('media_uploads', [])
@@ -100,7 +130,7 @@ class PostSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         media_files = validated_data.pop('media_uploads', [])
-        tags_names = validated_data.pop('tags_names', [])
+        tags_names = validated_data.pop('tags_names', None)
         
         request = self.context.get('request')
         media_to_remove = request.data.getlist('media_to_remove', [])
@@ -120,10 +150,10 @@ class PostSerializer(serializers.ModelSerializer):
             instance.tags.clear()
             for tag_name in tags_names:
                 tag, created = Tag.objects.get_or_create(
-                name=tag_name,
-                defaults={'slug': slugify(tag_name)}
-            )
-            instance.tags.add(tag)
+                    name=tag_name,
+                    defaults={'slug': slugify(tag_name)}
+                )
+                instance.tags.add(tag)
         if media_to_remove:
             Media.objects.filter(id__in=media_to_remove, post=instance).delete()
             

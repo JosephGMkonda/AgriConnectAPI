@@ -70,12 +70,26 @@ def upload_to_supabase(file):
     # ----------------- IMAGE HANDLING -----------------
     elif "image" in file.content_type:
         img = Image.open(BytesIO(file_content))
+        if img.mode in ("RGBA", "P", "LA"):
+            img = img.convert("RGB")
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
+
         buffer = BytesIO()
-        img.save(buffer, format="JPEG", optimize=True, quality=95)
+        img.save(buffer, format="JPEG", optimize=True, quality=85)
         compressed_content = buffer.getvalue()
+        file_size = len(compressed_content)
+
+        # Store as .jpg for consistency
+        base_name = os.path.splitext(file.name)[0]
+        file_name = f"{folder}/{base_name}.jpg"
 
         try:
-            supabase.storage.from_(bucket).upload(file_name, compressed_content, {"upsert": "true"})
+            supabase.storage.from_(bucket).upload(
+                file_name,
+                compressed_content,
+                {"content-type": "image/jpeg", "upsert": "true"},
+            )
         except StorageApiError as e:
             raise Exception(f"Image upload failed: {e.message}")
 

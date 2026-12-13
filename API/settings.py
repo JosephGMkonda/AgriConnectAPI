@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     'Follow',
     'notifications',
     'questions_app',
+    'chat',
     'channels'
 ]
 

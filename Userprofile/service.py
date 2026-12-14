@@ -1,16 +1,14 @@
 from io import BytesIO
 from PIL import Image
-from supabase import create_client
 from storage3.exceptions import StorageApiError
-from django.conf import settings
-
-supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY)
+from API.supabase_client import get_supabase
 
 def upload_profile_avatar(file):
     """
     Uploads and compresses a user avatar image to Supabase storage.
     Returns: file_url (public URL), file_size
     """
+    supabase = get_supabase()
     bucket = "user-avatars"
     folder = "avatars"
     import uuid

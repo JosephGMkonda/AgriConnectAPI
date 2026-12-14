@@ -4,12 +4,9 @@ from io import BytesIO
 from PIL import Image
 from moviepy import VideoFileClip
 
-from supabase import create_client
 from storage3.exceptions import StorageApiError
 
-from django.conf import settings
-
-supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY)
+from API.supabase_client import get_supabase
 
 def upload_to_supabase(file):
     """
@@ -18,6 +15,7 @@ def upload_to_supabase(file):
     - Creates video thumbnails & extracts duration.
     Returns: (file_url, file_size, duration, thumbnail_url)
     """
+    supabase = get_supabase()
     bucket = "post-images"
     folder = "uploads"
     file_ext = file.name.split(".")[-1]

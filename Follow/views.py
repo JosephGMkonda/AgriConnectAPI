@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from notifications.models import Notification
 from notifications.utils import push_notification
 from django.contrib.auth import get_user_model
-from django.db.models import Count
+from django.db.models import Count, Q
 from users.authentication import SupabaseJWTAuthentication
 
 from .models import Follow
@@ -74,6 +74,56 @@ class FollowViewSet(viewsets.ModelViewSet):
             "email": u.email,
             "avatar_url": profile.avatar_url if profile else None,
             "follower_count": u.follower_count,
+            })
+
+        return Response(data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get"], url_path="all-users")
+    def all_users(self, request):
+        """Full user directory with follow state, for the Explore 'Show more' screen.
+
+        ?following=true -> only users the current user follows
+        ?search=text    -> filter by username or email
+        """
+        me = request.user
+        following = Follow.objects.filter(follower=me)
+        following_ids = set(following.values_list("following_id", flat=True))
+        follow_ids = {f.following_id: f.id for f in following}
+        follower_ids = set(
+            Follow.objects.filter(following=me).values_list("follower_id", flat=True)
+        )
+
+        queryset = User.objects.exclude(id=me.id).annotate(
+            follower_count=Count("followers", distinct=True),
+            following_count=Count("following", distinct=True),
+        )
+
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(username__icontains=search) | Q(email__icontains=search)
+            )
+
+        if (request.query_params.get("following") or "").lower() == "true":
+            queryset = queryset.filter(id__in=following_ids)
+
+        queryset = queryset.order_by("username")
+
+        data = []
+        for u in queryset:
+            profile = getattr(u, "userprofile", None)
+            data.append({
+                "id": u.id,
+                "username": u.username,
+                "email": u.email,
+                "avatar_url": profile.avatar_url if profile else None,
+                "bio": profile.bio if profile else None,
+                "farmType": profile.farmType if profile else None,
+                "follower_count": u.follower_count,
+                "following_count": u.following_count,
+                "is_following": u.id in following_ids,
+                "follow_id": follow_ids.get(u.id),
+                "can_message": u.id in follower_ids and u.id in following_ids,
             })
 
         return Response(data, status=status.HTTP_200_OK)

@@ -36,17 +36,37 @@ SECRET_KEY = os.getenv(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-    if host.strip()
+# Hosts for both hosted environments are always allowed, so the same deployment
+# works on Render and Railway without extra dashboard configuration. A leading
+# dot allows all subdomains on those platforms.
+DEFAULT_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "agriconnectapi-ealm.onrender.com",
+    ".onrender.com",
+    "agriconnectapi-production.up.railway.app",
+    ".railway.app",
 ]
 
-CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
-    if origin.strip()
+ALLOWED_HOSTS = sorted(
+    set(
+        DEFAULT_HOSTS
+        + [host.strip() for host in os.getenv("ALLOWED_HOSTS", "").split(",") if host.strip()]
+    )
+)
+
+DEFAULT_ORIGINS = [
+    "https://agriconnectapi-ealm.onrender.com",
+    "https://agriconnectapi-production.up.railway.app",
 ]
+
+CSRF_TRUSTED_ORIGINS = sorted(
+    set(
+        DEFAULT_ORIGINS
+        + [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
+    )
+)
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Application definition

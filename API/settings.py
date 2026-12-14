@@ -190,10 +190,15 @@ ASGI_APPLICATION = 'API.asgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 # Database — Neon Serverless Postgres (Supabase is now only used for storage/auth)
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@ep-cool-name-123456.eu-central-1.aws.neon.tech/neondb?sslmode=require",
-)
+# There is intentionally no fallback here: a missing DATABASE_URL previously
+# made Railway silently connect to a fake host and every data endpoint 500'd.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if not DATABASE_URL:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        "DATABASE_URL is required. Set it in the environment (Railway/Render "
+        "service variables) or in the local .env file."
+    )
 
 
 

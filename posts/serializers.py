@@ -164,8 +164,13 @@ class PostSerializer(serializers.ModelSerializer):
         tags_names = validated_data.pop('tags_names', None)
         
         request = self.context.get('request')
-        media_to_remove = request.data.getlist('media_to_remove', [])
-        existing_media_urls = request.data.getlist('existing_media_urls', [])
+        data = getattr(request, 'data', {}) or {}
+        if hasattr(data, 'getlist'):  # multipart / form data
+            media_to_remove = data.getlist('media_to_remove', [])
+            existing_media_urls = data.getlist('existing_media_urls', [])
+        else:  # JSON body from mobile
+            media_to_remove = data.get('media_to_remove') or []
+            existing_media_urls = data.get('existing_media_urls') or []
     
         
         

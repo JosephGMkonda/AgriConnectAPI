@@ -161,6 +161,7 @@ class PostSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         media_files = validated_data.pop('media_uploads', [])
+        media_base64_items = validated_data.pop('media_base64', [])
         tags_names = validated_data.pop('tags_names', None)
         
         request = self.context.get('request')
@@ -202,19 +203,42 @@ class PostSerializer(serializers.ModelSerializer):
             Media.objects.filter(file_url__in=urls_to_remove, post=instance).delete()
             
 
-        if media_files:
+        if media_files or media_base64_items:
             current_max_order = Media.objects.filter(post=instance).aggregate(Max('order'))['order__max'] or 0
-        
+
             for index, file in enumerate(media_files):
                 file_url, file_size, duration, thumbnail_url = upload_to_supabase(file)
                 Media.objects.create(
-                post=instance,
-                media_type="video" if "video" in file.content_type else "image",
-                file_url=file_url,
-                file_size=file_size,
-                duration=duration,
-                thumbnail_url=thumbnail_url,
-                order=current_max_order + index + 1)
-            
+                    post=instance,
+                    media_type="video" if "video" in (file.content_type or "") else "image",
+                    file_url=file_url,
+                    file_size=file_size,
+                    duration=duration,
+                    thumbnail_url=thumbnail_url,
+                    order=current_max_order + index + 1,
+                )
+
+            import base64
+            from django.core.files.base import ContentFile
+
+            for offset, item in enumerate(media_base64_items):
+                name = item.get('name') or 'upload.jpg'
+                content_type = item.get('type') or 'image/jpeg'
+                data_b64 = item.get('data') or ''
+                if ',' in data_b64:
+                    data_b64 = data_b64.split(',', 1)[1]
+                decoded = base64.b64decode(data_b64)
+                file_obj = ContentFile(decoded, name=name)
+                file_obj.content_type = content_type
+                file_url, file_size, duration, thumbnail_url = upload_to_supabase(file_obj)
+                Media.objects.create(
+                    post=instance,
+                    media_type="video" if "video" in content_type else "image",
+                    file_url=file_url,
+                    file_size=file_size,
+                    duration=duration,
+                    thumbnail_url=thumbnail_url,
+                    order=current_max_order + len(media_files) + offset + 1,
+                )
 
         return instance
